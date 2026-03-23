@@ -1,0 +1,12 @@
+# Web server
+fastapi==0.135.2
+uvicorn==0.42.0
+websockets==16.0
+
+# CV / ML
+mediapipe==0.10.9
+tensorflow==2.15.0
+tensorflow-estimator==2.15.0
+tensorflow-io-gcs-filesystem==0.37.1
+opencv-contrib-python==4.11.0.86
+numpy==1.26.4

@@ -1,0 +1,3 @@
+[submodule "CS6384-Rock-Paper-Scissors"]
+	path = CS6384-Rock-Paper-Scissors
+	url = https://github.com/stepan-antonyuk/CS6384-Rock-Paper-Scissors.git

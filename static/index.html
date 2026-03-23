@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rock Paper Scissors</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f0f13;
+      --surface: #1a1a24;
+      --surface2: #22222f;
+      --accent: #7c6af7;
+      --accent2: #a78bfa;
+      --rock: #ef4444;
+      --paper: #22c55e;
+      --scissors: #f59e0b;
+      --text: #e2e8f0;
+      --muted: #64748b;
+      --win: #22c55e;
+      --lose: #ef4444;
+      --draw: #f59e0b;
+      --radius: 16px;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    header {
+      width: 100%;
+      padding: 20px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #ffffff10;
+    }
+    header h1 {
+      font-size: 1.4rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--accent2), #c084fc);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      letter-spacing: 0.05em;
+    }
+    #conn-status {
+      font-size: 0.75rem;
+      padding: 4px 10px;
+      border-radius: 99px;
+      background: #ffffff10;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    #conn-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+      transition: background 0.3s;
+    }
+    #conn-dot.connected { background: var(--win); }
+
+    main {
+      flex: 1;
+      width: 100%;
+      max-width: 1100px;
+      padding: 24px 16px;
+      display: grid;
+      grid-template-columns: 1fr 360px;
+      gap: 24px;
+    }
+
+    /* ── Camera column ── */
+    .camera-col {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .video-wrap {
+      position: relative;
+      border-radius: var(--radius);
+      overflow: hidden;
+      background: #000;
+      aspect-ratio: 4/3;
+      border: 1px solid #ffffff10;
+    }
+    #webcam {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+    }
+    #overlay {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    /* Countdown overlay */
+    #countdown-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0,0,0,0.55);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+    #countdown-overlay.active { opacity: 1; }
+    #countdown-num {
+      font-size: 8rem;
+      font-weight: 900;
+      color: #fff;
+      text-shadow: 0 0 40px var(--accent);
+      line-height: 1;
+      animation: pop 0.3s ease-out;
+    }
+
+    @keyframes pop {
+      from { transform: scale(1.6); opacity: 0; }
+      to   { transform: scale(1); opacity: 1; }
+    }
+
+    /* Detection badge */
+    #detection-badge {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      padding: 6px 14px;
+      border-radius: 99px;
+      background: rgba(0,0,0,0.65);
+      backdrop-filter: blur(4px);
+      font-size: 0.85rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid #ffffff20;
+      transition: border-color 0.2s;
+    }
+    #detection-badge.rock    { border-color: var(--rock); }
+    #detection-badge.paper   { border-color: var(--paper); }
+    #detection-badge.scissors{ border-color: var(--scissors); }
+
+    #gesture-emoji { font-size: 1.2rem; }
+    #gesture-label { color: var(--text); }
+    #gesture-conf  { color: var(--muted); font-size: 0.75rem; }
+
+    .play-btn {
+      width: 100%;
+      padding: 16px;
+      border: none;
+      border-radius: var(--radius);
+      background: linear-gradient(135deg, var(--accent), #a78bfa);
+      color: #fff;
+      font-size: 1.1rem;
+      font-weight: 700;
+      cursor: pointer;
+      letter-spacing: 0.05em;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+    .play-btn:hover:not(:disabled) { opacity: 0.9; transform: translateY(-1px); }
+    .play-btn:active:not(:disabled) { transform: translateY(0); }
+    .play-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* ── Game column ── */
+    .game-col {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .panel {
+      background: var(--surface);
+      border-radius: var(--radius);
+      border: 1px solid #ffffff08;
+      padding: 20px;
+    }
+    .panel h2 {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+      margin-bottom: 16px;
+    }
+
+    /* Score panel */
+    .score-grid {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 8px;
+      align-items: center;
+      text-align: center;
+    }
+    .score-side { display: flex; flex-direction: column; gap: 4px; }
+    .score-label { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; }
+    .score-num {
+      font-size: 2.8rem;
+      font-weight: 900;
+      line-height: 1;
+      background: linear-gradient(135deg, var(--accent2), #c084fc);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .score-sep { font-size: 1.5rem; color: var(--muted); }
+
+    /* Result panel */
+    #result-panel {
+      min-height: 180px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      transition: all 0.3s;
+    }
+
+    .result-versus {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 8px;
+      align-items: center;
+      width: 100%;
+      text-align: center;
+    }
+    .result-side { display: flex; flex-direction: column; gap: 4px; align-items: center; }
+    .result-gesture-emoji { font-size: 3rem; line-height: 1; }
+    .result-gesture-name {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .result-vs { font-size: 1rem; color: var(--muted); font-weight: 700; }
+
+    #result-verdict {
+      font-size: 1.5rem;
+      font-weight: 900;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+    #result-verdict.win  { color: var(--win); }
+    #result-verdict.lose { color: var(--lose); }
+    #result-verdict.draw { color: var(--draw); }
+
+    #result-waiting {
+      color: var(--muted);
+      font-size: 0.9rem;
+      text-align: center;
+      line-height: 1.6;
+    }
+
+    /* History panel */
+    #history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 160px;
+      overflow-y: auto;
+    }
+    #history-list::-webkit-scrollbar { width: 4px; }
+    #history-list::-webkit-scrollbar-track { background: transparent; }
+    #history-list::-webkit-scrollbar-thumb { background: #ffffff20; border-radius: 2px; }
+
+    .history-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: var(--surface2);
+      font-size: 0.8rem;
+      animation: slideIn 0.2s ease-out;
+    }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(-6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .history-item .moves { display: flex; gap: 6px; align-items: center; color: var(--muted); }
+    .history-item .verdict { font-weight: 700; font-size: 0.75rem; }
+    .history-item .verdict.win  { color: var(--win); }
+    .history-item .verdict.lose { color: var(--lose); }
+    .history-item .verdict.draw { color: var(--draw); }
+
+    .history-empty { color: var(--muted); font-size: 0.8rem; text-align: center; padding: 12px 0; }
+
+    /* Reset button */
+    .reset-btn {
+      width: 100%;
+      padding: 10px;
+      background: transparent;
+      border: 1px solid #ffffff15;
+      border-radius: 10px;
+      color: var(--muted);
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .reset-btn:hover { background: #ffffff08; color: var(--text); }
+
+    @media (max-width: 768px) {
+      main { grid-template-columns: 1fr; }
+      .game-col { order: -1; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>✊ Rock Paper Scissors</h1>
+  <div id="conn-status">
+    <span id="conn-dot"></span>
+    <span id="conn-label">Connecting…</span>
+  </div>
+</header>
+
+<main>
+  <!-- Camera column -->
+  <div class="camera-col">
+    <div class="video-wrap">
+      <video id="webcam" autoplay playsinline muted></video>
+      <canvas id="overlay"></canvas>
+
+      <div id="detection-badge">
+        <span id="gesture-emoji">👋</span>
+        <span id="gesture-label">No hand detected</span>
+        <span id="gesture-conf"></span>
+      </div>
+
+      <div id="countdown-overlay">
+        <span id="countdown-num">3</span>
+      </div>
+    </div>
+
+    <button class="play-btn" id="play-btn" disabled>Show your hand and play!</button>
+  </div>
+
+  <!-- Game column -->
+  <div class="game-col">
+
+    <!-- Score -->
+    <div class="panel">
+      <h2>Score</h2>
+      <div class="score-grid">
+        <div class="score-side">
+          <span class="score-label">You</span>
+          <span class="score-num" id="score-player">0</span>
+        </div>
+        <span class="score-sep">:</span>
+        <div class="score-side">
+          <span class="score-label">Computer</span>
+          <span class="score-num" id="score-computer">0</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Last result -->
+    <div class="panel">
+      <h2>Last Round</h2>
+      <div id="result-panel">
+        <p id="result-waiting">Press <strong>Play</strong> to start a round.<br>Make sure your hand is visible!</p>
+        <div class="result-versus" id="result-versus" style="display:none">
+          <div class="result-side">
+            <span class="result-gesture-emoji" id="res-player-emoji">—</span>
+            <span class="result-gesture-name" id="res-player-name">You</span>
+          </div>
+          <span class="result-vs">vs</span>
+          <div class="result-side">
+            <span class="result-gesture-emoji" id="res-cpu-emoji">—</span>
+            <span class="result-gesture-name" id="res-cpu-name">Computer</span>
+          </div>
+        </div>
+        <div id="result-verdict"></div>
+      </div>
+    </div>
+
+    <!-- History -->
+    <div class="panel">
+      <h2>Round History</h2>
+      <div id="history-list">
+        <p class="history-empty">No rounds played yet.</p>
+      </div>
+    </div>
+
+    <button class="reset-btn" id="reset-btn">Reset scores & history</button>
+  </div>
+</main>
+
+<script>
+// ── State ──────────────────────────────────────────────────────────────────────
+const state = {
+  connected: false,
+  detected: false,
+  currentGesture: null,
+  currentLandmarks: null,
+  playing: false,
+  scorePlayer: 0,
+  scoreComputer: 0,
+  history: [],
+};
+
+const GESTURES = {Rock: '✊', Paper: '✋', Scissors: '✌️'};
+const GESTURE_CLASS = {Rock: 'rock', Paper: 'paper', Scissors: 'scissors'};
+
+// ── DOM refs ───────────────────────────────────────────────────────────────────
+const webcam         = document.getElementById('webcam');
+const overlay        = document.getElementById('overlay');
+const ctx            = overlay.getContext('2d');
+const connDot        = document.getElementById('conn-dot');
+const connLabel      = document.getElementById('conn-label');
+const playBtn        = document.getElementById('play-btn');
+const resetBtn       = document.getElementById('reset-btn');
+const badge          = document.getElementById('detection-badge');
+const gestureEmoji   = document.getElementById('gesture-emoji');
+const gestureLabel   = document.getElementById('gesture-label');
+const gestureConf    = document.getElementById('gesture-conf');
+const countdownOvl   = document.getElementById('countdown-overlay');
+const countdownNum   = document.getElementById('countdown-num');
+const scorePlayer    = document.getElementById('score-player');
+const scoreComputer  = document.getElementById('score-computer');
+const resultWaiting  = document.getElementById('result-waiting');
+const resultVersus   = document.getElementById('result-versus');
+const resPlayerEmoji = document.getElementById('res-player-emoji');
+const resPlayerName  = document.getElementById('res-player-name');
+const resCpuEmoji    = document.getElementById('res-cpu-emoji');
+const resCpuName     = document.getElementById('res-cpu-name');
+const resultVerdict  = document.getElementById('result-verdict');
+const historyList    = document.getElementById('history-list');
+
+// ── WebSocket ──────────────────────────────────────────────────────────────────
+let ws;
+let frameInterval;
+
+function connectWS() {
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  ws = new WebSocket(`${proto}://${location.host}/ws`);
+
+  ws.onopen = () => {
+    state.connected = true;
+    connDot.className = 'connected';
+    connLabel.textContent = 'Connected';
+    playBtn.disabled = false;
+    startSendingFrames();
+  };
+
+  ws.onclose = () => {
+    state.connected = false;
+    connDot.className = '';
+    connLabel.textContent = 'Disconnected — retrying…';
+    playBtn.disabled = true;
+    clearInterval(frameInterval);
+    setTimeout(connectWS, 2000);
+  };
+
+  ws.onerror = () => ws.close();
+
+  ws.onmessage = (e) => {
+    const msg = JSON.parse(e.data);
+    handleDetection(msg);
+  };
+}
+
+// ── Camera ─────────────────────────────────────────────────────────────────────
+async function startCamera() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' },
+      audio: false,
+    });
+    webcam.srcObject = stream;
+    await new Promise(r => webcam.onloadedmetadata = r);
+    webcam.play();
+    resizeOverlay();
+    window.addEventListener('resize', resizeOverlay);
+    connectWS();
+  } catch (err) {
+    connLabel.textContent = 'Camera error: ' + err.message;
+  }
+}
+
+function resizeOverlay() {
+  overlay.width  = overlay.offsetWidth;
+  overlay.height = overlay.offsetHeight;
+}
+
+// ── Frame sending ──────────────────────────────────────────────────────────────
+const captureCanvas = document.createElement('canvas');
+const captureCtx    = captureCanvas.getContext('2d');
+
+function startSendingFrames() {
+  clearInterval(frameInterval);
+  frameInterval = setInterval(sendFrame, 80); // ~12 fps to server
+}
+
+function sendFrame() {
+  if (!ws || ws.readyState !== WebSocket.OPEN) return;
+  if (!webcam.videoWidth) return;
+
+  captureCanvas.width  = 320;
+  captureCanvas.height = 240;
+  captureCtx.drawImage(webcam, 0, 0, 320, 240);
+  const dataUrl = captureCanvas.toDataURL('image/jpeg', 0.7);
+  const b64 = dataUrl.split(',')[1];
+  ws.send(JSON.stringify({ type: 'frame', data: b64 }));
+}
+
+// ── Detection handling ─────────────────────────────────────────────────────────
+function handleDetection(msg) {
+  state.detected    = msg.detected;
+  state.currentGesture   = msg.detected ? msg.gesture   : null;
+  state.currentLandmarks = msg.detected ? msg.landmarks : null;
+
+  updateBadge(msg);
+  drawLandmarks(msg.landmarks || null);
+}
+
+function updateBadge(msg) {
+  if (!msg.detected) {
+    badge.className = '';
+    gestureEmoji.textContent = '👋';
+    gestureLabel.textContent = 'No hand detected';
+    gestureConf.textContent  = '';
+    return;
+  }
+  badge.className = GESTURE_CLASS[msg.gesture] || '';
+  gestureEmoji.textContent = GESTURES[msg.gesture] || '?';
+  gestureLabel.textContent = msg.gesture;
+  gestureConf.textContent  = (msg.confidence * 100).toFixed(0) + '%';
+}
+
+// ── Landmark drawing ───────────────────────────────────────────────────────────
+const CONNECTIONS = [
+  [0,1],[1,2],[2,3],[3,4],        // thumb
+  [0,5],[5,6],[6,7],[7,8],        // index
+  [5,9],[9,10],[10,11],[11,12],   // middle
+  [9,13],[13,14],[14,15],[15,16], // ring
+  [13,17],[17,18],[18,19],[19,20],// pinky
+  [0,17],[17,13],                 // palm
+];
+
+function drawLandmarks(landmarks) {
+  ctx.clearRect(0, 0, overlay.width, overlay.height);
+  if (!landmarks) return;
+
+  const w = overlay.width, h = overlay.height;
+  // Landmarks are in [0,1] but the video is mirrored, so flip x
+  const pts = landmarks.map(([x, y]) => [(1 - x) * w, y * h]);
+
+  ctx.strokeStyle = 'rgba(167,139,250,0.7)';
+  ctx.lineWidth = 2;
+  for (const [a, b] of CONNECTIONS) {
+    ctx.beginPath();
+    ctx.moveTo(pts[a][0], pts[a][1]);
+    ctx.lineTo(pts[b][0], pts[b][1]);
+    ctx.stroke();
+  }
+
+  for (let i = 0; i < pts.length; i++) {
+    ctx.beginPath();
+    ctx.arc(pts[i][0], pts[i][1], i === 0 ? 5 : 3, 0, Math.PI * 2);
+    ctx.fillStyle = [4,8,12,16,20].includes(i)
+      ? 'rgba(240,200,80,0.9)' : 'rgba(255,255,255,0.85)';
+    ctx.fill();
+  }
+}
+
+// ── Game logic ─────────────────────────────────────────────────────────────────
+const CHOICES = ['Rock', 'Paper', 'Scissors'];
+
+function getWinner(player, cpu) {
+  if (player === cpu) return 'draw';
+  if (
+    (player === 'Rock'     && cpu === 'Scissors') ||
+    (player === 'Scissors' && cpu === 'Paper')    ||
+    (player === 'Paper'    && cpu === 'Rock')
+  ) return 'win';
+  return 'lose';
+}
+
+function startGame() {
+  if (state.playing) return;
+  state.playing = true;
+  playBtn.disabled = true;
+
+  let count = 3;
+  countdownNum.textContent = count;
+  countdownOvl.classList.add('active');
+
+  const tick = () => {
+    count--;
+    if (count > 0) {
+      countdownNum.textContent = count;
+      // re-trigger animation
+      countdownNum.style.animation = 'none';
+      void countdownNum.offsetWidth;
+      countdownNum.style.animation = '';
+      setTimeout(tick, 900);
+    } else {
+      countdownNum.textContent = '🖐';
+      countdownNum.style.animation = 'none';
+      void countdownNum.offsetWidth;
+      countdownNum.style.animation = '';
+      setTimeout(resolveRound, 600);
+    }
+  };
+  setTimeout(tick, 900);
+}
+
+function resolveRound() {
+  countdownOvl.classList.remove('active');
+  state.playing = false;
+  playBtn.disabled = false;
+
+  const playerGesture = state.currentGesture;
+  const cpuGesture    = CHOICES[Math.floor(Math.random() * 3)];
+
+  if (!playerGesture) {
+    showResult(null, cpuGesture, null);
+    return;
+  }
+
+  const outcome = getWinner(playerGesture, cpuGesture);
+
+  if (outcome === 'win')  state.scorePlayer++;
+  if (outcome === 'lose') state.scoreComputer++;
+
+  scorePlayer.textContent   = state.scorePlayer;
+  scoreComputer.textContent = state.scoreComputer;
+
+  showResult(playerGesture, cpuGesture, outcome);
+  addHistory(playerGesture, cpuGesture, outcome);
+}
+
+function showResult(player, cpu, outcome) {
+  resultWaiting.style.display = 'none';
+  resultVersus.style.display  = 'grid';
+
+  if (!player) {
+    resPlayerEmoji.textContent = '❓';
+    resPlayerName.textContent  = 'Not detected';
+    resCpuEmoji.textContent    = GESTURES[cpu];
+    resCpuName.textContent     = cpu;
+    resultVerdict.className    = '';
+    resultVerdict.textContent  = 'No hand detected!';
+    return;
+  }
+
+  resPlayerEmoji.textContent = GESTURES[player];
+  resPlayerName.textContent  = player;
+  resCpuEmoji.textContent    = GESTURES[cpu];
+  resCpuName.textContent     = cpu;
+
+  const verdictText = { win: '🎉 You Win!', lose: '😔 You Lose', draw: "🤝 It's a Draw" };
+  resultVerdict.className   = outcome;
+  resultVerdict.textContent = verdictText[outcome];
+}
+
+function addHistory(player, cpu, outcome) {
+  const empty = historyList.querySelector('.history-empty');
+  if (empty) empty.remove();
+
+  state.history.unshift({ player, cpu, outcome });
+
+  const item = document.createElement('div');
+  item.className = 'history-item';
+  item.innerHTML = `
+    <span class="moves">${GESTURES[player]} <span style="color:#ffffff30">vs</span> ${GESTURES[cpu]}</span>
+    <span class="verdict ${outcome}">${outcome === 'win' ? 'Win' : outcome === 'lose' ? 'Lose' : 'Draw'}</span>
+  `;
+  historyList.prepend(item);
+
+  // Keep at most 20 entries
+  while (historyList.children.length > 20) {
+    historyList.removeChild(historyList.lastChild);
+  }
+}
+
+function resetGame() {
+  state.scorePlayer   = 0;
+  state.scoreComputer = 0;
+  state.history       = [];
+  scorePlayer.textContent   = '0';
+  scoreComputer.textContent = '0';
+  historyList.innerHTML = '<p class="history-empty">No rounds played yet.</p>';
+  resultWaiting.style.display = '';
+  resultVersus.style.display  = 'none';
+  resultVerdict.textContent   = '';
+}
+
+// ── Event listeners ────────────────────────────────────────────────────────────
+playBtn.addEventListener('click', startGame);
+resetBtn.addEventListener('click', resetGame);
+
+// Handle resize
+new ResizeObserver(resizeOverlay).observe(overlay);
+
+// ── Boot ───────────────────────────────────────────────────────────────────────
+startCamera();
+</script>
+</body>
+</html>
